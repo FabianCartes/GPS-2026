@@ -1,0 +1,90 @@
+# ============================================================
+# CI Pipeline - GPS-2026
+# ============================================================
+# Este workflow se ejecuta automáticamente cada vez que:
+#   - Alguien hace push a cualquier rama
+#   - Alguien abre o actualiza un Pull Request hacia main
+#
+# El objetivo es verificar que el código nuevo no rompe nada
+# antes de integrarlo a la rama principal.
+# ============================================================
+
+name: CI Pipeline
+
+on:
+  push:
+    branches: ["**"]        # Se ejecuta en cualquier push a cualquier rama
+  pull_request:
+    branches: ["main"]      # Se ejecuta cuando hay un PR hacia main
+
+jobs:
+
+  # ============================================================
+  # JOB 1: Verificación de código (Lint)
+  # Verifica que todos siguen las mismas reglas de estilo
+  # ============================================================
+  lint:
+    name: "🔍 Verificar estilo de código (ESLint)"
+    runs-on: ubuntu-latest
+
+    steps:
+      # Paso 1: Descarga el código del repositorio
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      # Paso 2: Instala Node.js (versión LTS)
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      # Paso 3: Instala las dependencias del proyecto
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Paso 4: Ejecuta ESLint para verificar estilo de código
+      - name: Ejecutar ESLint
+        run: npm run lint
+
+  # ============================================================
+  # JOB 2: Tests automáticos
+  # Ejecuta todos los tests unitarios con Jest
+  # ============================================================
+  test:
+    name: "🧪 Ejecutar tests unitarios (Jest)"
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        # Testea en múltiples versiones de Node para garantizar compatibilidad
+        node-version: [18, 20, 22]
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar tests
+        run: npm test
+
+  # ============================================================
+  # JOB 3: Notificación de éxito
+  # Solo se ejecuta si lint y test pasaron correctamente
+  # ============================================================
+  ci-success:
+    name: "✅ CI Completado"
+    runs-on: ubuntu-latest
+    needs: [lint, test]   # Depende de que los dos jobs anteriores pasen
+
+    steps:
+      - name: Todo OK
+        run: echo "✅ CI pasó correctamente. El código está listo para review."
